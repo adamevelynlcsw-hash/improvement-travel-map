@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where in the World Is the Improvement Team?</title>
+<meta name="claude:search" content="A travel dashboard mapping a team's CY2026 site visits as curved flight paths from home cities to VA medical centers across a US map. Filter by traveler and date range, then read per-person cards with trip counts, round-trip miles and week streaks. Detective-themed logo, print-to-PDF layout.">
+<style>
+  :root {
+    --ink: #1d1d1f; --ink-2: #5c5c62; --line: #e3ddd2; --paper: #fbf8f2; --card: #ffffff;
+    --red: #9e1b23; --red-dark: #6e1218; --land: #efe8da; --border: #cdbfa6;
+    --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 20px 24px 40px; }
+
+  /* header */
+  header { display: flex; align-items: center; gap: 18px; }
+  header svg.logo { width: 120px; height: 84px; flex: none; }
+  .title h1 { margin: 0; font: 700 30px/1.1 Georgia, "Times New Roman", serif; letter-spacing: .3px; }
+  .title h1 em { color: var(--red); font-style: italic; }
+  .title p { margin: 4px 0 0; color: var(--ink-2); }
+  .actions { margin-left: auto; display: flex; gap: 8px; }
+  button.btn { font: 600 14px system-ui, sans-serif; border: 1px solid var(--red); background: var(--red);
+               color: #fff; padding: 9px 16px; border-radius: 8px; cursor: pointer; }
+  button.btn:hover { background: var(--red-dark); }
+  button.ghost { background: transparent; color: var(--red); }
+  button.ghost:hover { background: #f6e9e9; }
+
+  /* filters */
+  .filters { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: flex-start;
+             margin: 18px 0 12px; padding: 14px 16px; background: var(--card);
+             border: 1px solid var(--line); border-radius: 12px; }
+  .filters .label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px;
+                    color: var(--ink-2); margin-bottom: 6px; }
+  .people { flex: 1 1 520px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 8px; border-radius: 999px;
+          border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 14px; user-select: none; }
+  .chip .sw { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+  .chip[aria-pressed="false"] { opacity: .45; }
+  .chip[aria-pressed="false"] .sw { background: transparent; border: 2px solid var(--c); }
+  .chip.small { font-size: 12px; padding: 4px 10px; color: var(--ink-2); }
+  .dates { flex: 1 1 360px; }
+  .range { position: relative; height: 28px; }
+  .range input { position: absolute; inset: 0; width: 100%; margin: 0; background: none; pointer-events: none;
+                 -webkit-appearance: none; appearance: none; }
+  .range input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 18px; height: 18px;
+      border-radius: 50%; background: var(--red); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--red); cursor: pointer; }
+  .range input::-moz-range-thumb { pointer-events: auto; width: 16px; height: 16px; border-radius: 50%;
+      background: var(--red); border: 2px solid #fff; cursor: pointer; }
+  .range .track { position: absolute; left: 0; right: 0; top: 12px; height: 4px; background: var(--line); border-radius: 2px; }
+  .range .fill { position: absolute; top: 12px; height: 4px; background: var(--red); border-radius: 2px; }
+  .months { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-2); margin-top: 2px; }
+  .daterange-text { font-weight: 600; margin-top: 4px; }
+
+  /* map */
+  .map-card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+  #map { width: 100%; height: auto; display: block; }
+  .state { fill: var(--land); stroke: #fff; stroke-width: .8; }
+  .arc { fill: none; stroke-width: 2; stroke-linecap: round; opacity: .85; }
+  .arc-hit { fill: none; stroke: transparent; stroke-width: 10; cursor: pointer; }
+  .arc.dim { opacity: .12; }
+  .pin circle { stroke-width: 1.5; }
+  .pin.site circle { fill: #fff; stroke: var(--ink); }
+  .pin.home circle { fill: #fff8e6; stroke: var(--red); stroke-dasharray: 3 2; stroke-width: 2; }
+  .pin text { font-size: 15px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .pin { cursor: default; }
+  .map-legend { position: absolute; left: 18px; bottom: 14px; font-size: 12px; color: var(--ink-2);
+                display: flex; gap: 14px; align-items: center; background: rgba(255,255,255,.85); padding: 4px 8px; border-radius: 6px; }
+  .map-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .lg-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; background: #fff; border: 1.5px solid var(--ink); }
+  .lg-dot.home { background: #fff8e6; border: 2px dashed var(--red); }
+  .empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+           color: var(--ink-2); font-size: 16px; }
+  .tip { position: fixed; pointer-events: none; background: #1d1d1f; color: #fff; padding: 7px 10px; border-radius: 8px;
+         font-size: 13px; line-height: 1.35; opacity: 0; transition: opacity .1s; z-index: 10; max-width: 280px; }
+  .tip b { font-weight: 700; }
+
+  /* stats */
+  .page-stats h2 { font: 700 20px Georgia, serif; margin: 26px 0 10px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpi .k { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-2); }
+  .kpi .v { font: 700 30px/1.15 Georgia, serif; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .s { font-size: 13px; color: var(--ink-2); }
+  .kpi.top .v { font-size: 20px; line-height: 1.25; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .pcard { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 12px;
+           border-top: 5px solid var(--c); break-inside: avoid; }
+  .pcard h3 { margin: 0; font-size: 17px; }
+  .pcard .home { font-size: 13px; color: var(--ink-2); margin-bottom: 10px; }
+  .pcard .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .pcard .n { font: 700 22px Georgia, serif; font-variant-numeric: tabular-nums; }
+  .pcard .nl { font-size: 11px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .4px; }
+  .pcard .fav { font-size: 12.5px; color: var(--ink-2); margin-top: 8px; border-top: 1px solid var(--line); padding-top: 7px; }
+  details.log { margin-top: 22px; }
+  details.log summary { cursor: pointer; font-weight: 600; color: var(--red); }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 13.5px; background: #fff; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--ink-2); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .foot { margin-top: 18px; font-size: 12px; color: var(--ink-2); }
+  .print-only { display: none; }
+
+  /* print: page 1 = map, page 2 = stats */
+  @page { size: letter landscape; margin: 0.35in; }
+  @media print {
+    body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .wrap { max-width: none; padding: 0; }
+    .actions, .filters, details.log, .tip { display: none !important; }
+    .print-only { display: inline; }
+    header svg.logo { width: 90px; height: 63px; }
+    .title h1 { font-size: 24px; }
+    .page-map { break-after: page; page-break-after: always; }
+    .map-card { border: none; padding: 0; }
+    #map { height: 6.55in; width: auto; margin: 0 auto; }
+    .page-stats h2 { margin-top: 0; }
+    .kpi { border-color: #ccc; } .pcard { border-left-color: #ccc; border-right-color: #ccc; border-bottom-color: #ccc; }
+    .cards { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .pcard { padding: 6px 9px; border-top-width: 4px; }
+    .pcard h3 { font-size: 13px; } .pcard .home { font-size: 11px; margin-bottom: 4px; }
+    .pcard .n { font-size: 15px; } .pcard .nl { font-size: 9px; }
+    .pcard .fav { font-size: 10px; margin-top: 4px; padding-top: 4px; }
+    .page-stats h2 { font-size: 16px; margin: 10px 0 6px; }
+    .kpi { padding: 8px 12px; } .kpi .v { font-size: 22px; } .kpi.top .v { font-size: 15px; }
+    .foot { margin-top: 8px; font-size: 10px; }
+  }
+  @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, 1fr); } header { flex-wrap: wrap; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="page-map">
+    <header>
+      <svg class="logo" viewBox="0 0 120 84" role="img" aria-label="Logo: two detectives in fedoras and trench coats in front of a globe">
+        <defs><clipPath id="gclip"><circle cx="60" cy="42" r="40"/></clipPath></defs>
+        <circle cx="60" cy="42" r="40" fill="#f3e6d0" stroke="#9e1b23" stroke-width="2"/>
+        <g clip-path="url(#gclip)" stroke="#d9c4a1" stroke-width="1.2" fill="none">
+          <ellipse cx="60" cy="42" rx="18" ry="40"/><ellipse cx="60" cy="42" rx="34" ry="40"/>
+          <line x1="20" y1="42" x2="100" y2="42"/><line x1="24" y1="24" x2="96" y2="24"/><line x1="24" y1="60" x2="96" y2="60"/>
+        </g>
+        <!-- back detective (shadow) -->
+        <g transform="translate(46 50) scale(1.05)" fill="#2b2326">
+          <path d="M-22 40 Q-21 14 -5 10 L9 10 Q23 14 25 40 Z"/>
+          <path d="M-8 11 L-13 -3 L-1 7 Z M11 11 L15 -3 L4 7 Z"/>
+          <ellipse cx="1" cy="-5" rx="8.5" ry="10.5"/><path d="M8 -7 L13.5 -1.5 L8.5 0 Z"/>
+          <g transform="rotate(-8 1 -14)">
+            <ellipse cx="1" cy="-14" rx="17" ry="3.4"/><path d="M-8 -14 Q-8.5 -28 1 -27 Q10 -28 10 -14 Z"/>
+            <rect x="-8" y="-17.5" width="18" height="3" fill="#6b5b5e"/>
+          </g>
+        </g>
+        <!-- front detective (red hat, shadow) -->
+        <g transform="translate(74 54) scale(1.12)" fill="#141012">
+          <path d="M-22 40 Q-21 14 -5 10 L9 10 Q23 14 25 40 Z" fill="#9e1b23"/>
+          <path d="M-8 11 L-13 -3 L-1 7 Z M11 11 L15 -3 L4 7 Z" fill="#7d141b"/>
+          <ellipse cx="1" cy="-5" rx="8.5" ry="10.5"/><path d="M8 -7 L13.5 -1.5 L8.5 0 Z"/>
+          <g transform="rotate(-10 1 -14)" fill="#c0262f">
+            <ellipse cx="1" cy="-14" rx="17" ry="3.4"/><path d="M-8 -14 Q-8.5 -28 1 -27 Q10 -28 10 -14 Z"/>
+            <rect x="-8" y="-17.5" width="18" height="3" fill="#141012"/>
+          </g>
+        </g>
+      </svg>
+      <div class="title">
+        <h1>Where in the World Is the <em>Improvement Team</em>?</h1>
+        <p>CY2026 VA site visits · <span id="asof"></span><span class="print-only" id="print-filter"></span></p>
+      </div>
+      <div class="actions">
+        <button class="btn" id="printBtn" title="Opens Chrome's print dialog. Choose 'Save as PDF'.">Print to PDF</button>
+      </div>
+    </header>
+
+    <div class="filters">
+      <div class="people">
+        <div class="label">Who's on the map</div>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="dates">
+        <div class="label">Trip dates (first day)</div>
+        <div class="range">
+          <div class="track"></div><div class="fill" id="rangeFill"></div>
+          <input type="range" id="from" min="0" max="364" value="0" aria-label="Start date">
+          <input type="range" id="to" min="0" max="364" value="364" aria-label="End date">
+        </div>
+        <div class="months"><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span>Dec</span></div>
+        <div class="daterange-text" id="rangeText"></div>
+      </div>
+    </div>
+
+    <div class="map-card">
+      <svg id="map" viewBox="0 0 975 610" role="img" aria-label="Map of flight paths from home cities to VA sites"></svg>
+      <div class="map-legend"><span><i class="lg-dot home"></i>Home city</span><span><i class="lg-dot"></i>VA site</span><span>Curves fan out when a route repeats</span></div>
+      <div class="empty" id="empty">No trips match these filters.</div>
+    </div>
+  </section>
+
+  <section class="page-stats">
+    <h2>Team totals</h2>
+    <div class="kpis" id="kpis"></div>
+    <h2>Traveler cards</h2>
+    <div class="cards" id="cards"></div>
+    <details class="log"><summary>Trip log (table view)</summary><div id="log"></div></details>
+    <p class="foot">Miles are great-circle flight distance from home city to site, doubled for the round trip.
+      Streak is the most consecutive calendar weeks (Mon–Sun) with a trip start. Data file: <span id="srcfile"></span>.</p>
+  </section>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>/*D3*/</script>
+<script>/*TOPOJSON*/</script>
+<script>
+const US = /*US_ATLAS*/;
+const DATA = /*DATA*/;
+
+(function () {
+  const COLORS = ["--s1","--s2","--s3","--s4","--s5","--s6","--s7","--s8"].map(v =>
+    getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+  const EXTRA = ["#1757ac","#b5501b","#007a62","#a87300","#b8457a","#005c10","#4a2fb0","#b02a2b"];
+  const colorOf = i => i < 8 ? COLORS[i] : EXTRA[(i - 8) % 8];
+
+  const YEAR_START = Date.UTC(2026, 0, 1), DAY = 864e5;
+  const fmt = d => new Date(YEAR_START + d * DAY).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const fmtFull = ms => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const num = n => n.toLocaleString("en-US");
+
+  // ---- prep data ----
+  const R = 3958.8;
+  const rad = x => x * Math.PI / 180;
+  function miles(a, b) {
+    const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  const people = DATA.people.map((p, i) => ({ ...p, color: colorOf(i), on: true }));
+  const byName = new Map(people.map(p => [p.name, p]));
+  const trips = DATA.trips.map(t => {
+    const p = byName.get(t.person);
+    const ms = Date.parse(t.date + "T00:00:00Z");
+    return { ...t, p, ms, day: Math.round((ms - YEAR_START) / DAY),
+             rt: p && p.home ? Math.round(2 * miles(p.home, t.site)) : null };
+  }).filter(t => t.p && t.day >= 0 && t.day <= 364).sort((a, b) => a.ms - b.ms);
+
+  document.getElementById("asof").textContent = `${trips.length} trips by ${people.length} travelers`;
+  document.getElementById("srcfile").textContent = `${DATA.source} (built ${DATA.built})`;
+
+  // ---- filters ----
+  const chips = document.getElementById("chips");
+  function chip(label, cls, onClick) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip " + cls;
+    b.innerHTML = label; b.addEventListener("click", onClick); chips.appendChild(b); return b;
+  }
+  people.forEach(p => {
+    p.el = chip(`<i class="sw"></i>${p.name}`, "", () => { p.on = !p.on; render(); });
+    p.el.style.setProperty("--c", p.color);
+  });
+  chip("All", "small", () => { people.forEach(p => p.on = true); render(); });
+  chip("None", "small", () => { people.forEach(p => p.on = false); render(); });
+
+  const from = document.getElementById("from"), to = document.getElementById("to");
+  [from, to].forEach(el => el.addEventListener("input", () => {
+    if (+from.value > +to.value) { if (el === from) to.value = from.value; else from.value = to.value; }
+    render();
+  }));
+
+  // ---- map ----
+  const svg = d3.select("#map");
+  const proj = d3.geoAlbersUsa().scale(1300).translate([487.5, 305]);
+  const path = d3.geoPath(proj);
+  svg.append("g").selectAll("path").data(topojson.feature(US, US.objects.states).features)
+    .join("path").attr("class", "state").attr("d", path);
+  const gArcs = svg.append("g"), gPins = svg.append("g");
+  const tip = document.getElementById("tip");
+  function showTip(ev, html) { tip.innerHTML = html; tip.style.opacity = 1; moveTip(ev); }
+  function moveTip(ev) {
+    const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8);
+    tip.style.left = x + "px"; tip.style.top = (ev.clientY + 14) + "px";
+  }
+  const hideTip = () => tip.style.opacity = 0;
+  const xy = ll => proj([ll.lon, ll.lat]);
+
+  function arcPath(a, b, k) {
+    // quadratic curve; k-th repeat of the same route bows further out
+    const [x1, y1] = a, [x2, y2] = b, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+    const bow = L * 0.16 + k * 9;
+    let nx = -dy / L, ny = dx / L;
+    if (ny > 0) { nx = -nx; ny = -ny; }          // always bow upward (north)
+    return `M${x1},${y1} Q${(x1 + x2) / 2 + nx * bow},${(y1 + y2) / 2 + ny * bow} ${x2},${y2}`;
+  }
+
+  function render() {
+    const lo = +from.value, hi = +to.value;
+    document.getElementById("rangeFill").style.cssText = `left:${lo / 364 * 100}%;right:${100 - hi / 364 * 100}%`;
+    document.getElementById("rangeText").textContent = `${fmt(lo)} – ${fmt(hi)}, 2026`;
+    people.forEach(p => p.el.setAttribute("aria-pressed", p.on));
+    const active = people.filter(p => p.on);
+    document.getElementById("print-filter").textContent =
+      ` · ${fmt(lo)}–${fmt(hi)} · ${active.length === people.length ? "All travelers" : active.map(p => p.name).join(", ") || "No one selected"}`;
+
+    const vis = trips.filter(t => t.p.on && t.day >= lo && t.day <= hi);
+    document.getElementById("empty").style.display = vis.length ? "none" : "flex";
+
+    // arcs, with an offset index per route (home -> site) so repeats separate
+    const routeCount = new Map();
+    const arcs = [];
+    vis.forEach(t => {
+      if (!t.p.home) return;
+      const a = xy(t.p.home), b = xy(t.site);
+      if (!a || !b || (a[0] === b[0] && a[1] === b[1])) return;
+      const key = t.p.home.name + ">" + t.site.name;
+      const k = routeCount.get(key) || 0; routeCount.set(key, k + 1);
+      arcs.push({ t, d: arcPath(a, b, k) });
+    });
+    gArcs.selectAll("g.a").data(arcs).join(enter => {
+      const g = enter.append("g").attr("class", "a");
+      g.append("path").attr("class", "arc");
+      g.append("path").attr("class", "arc-hit");
+      return g;
+    }).each(function (d) {
+      const g = d3.select(this);
+      g.select(".arc").attr("d", d.d).attr("stroke", d.t.p.color);
+      g.select(".arc-hit").attr("d", d.d)
+        .on("mouseenter", ev => {
+          gArcs.selectAll(".arc").classed("dim", o => o.t.p !== d.t.p);
+          showTip(ev, `<b>${d.t.p.name}</b><br>${d.t.p.home.icon} ${d.t.p.home.name} → ${d.t.site.icon} ${d.t.site.name}<br>${fmtFull(d.t.ms)} · ${num(d.t.rt)} mi round trip`);
+        })
+        .on("mousemove", moveTip)
+        .on("mouseleave", () => { gArcs.selectAll(".arc").classed("dim", false); hideTip(); });
+    });
+
+    // pins: homes of selected people + visited sites
+    const pins = new Map();
+    active.filter(p => p.home).forEach(p => {
+      const k = "h:" + p.home.name;
+      const e = pins.get(k) || { type: "home", place: p.home, who: [] };
+      e.who.push(p.name); pins.set(k, e);
+    });
+    vis.forEach(t => {
+      const k = "s:" + t.site.name;
+      const e = pins.get(k) || { type: "site", place: t.site, visits: 0, who: new Set() };
+      e.visits++; e.who.add(t.p.name); pins.set(k, e);
+    });
+    const pinData = [...pins.values()].map(e => ({ ...e, xy: xy(e.place) })).filter(e => e.xy)
+      .sort((a, b) => (a.type === "home") - (b.type === "home"));
+    gPins.selectAll("g.pin").data(pinData, d => d.type + d.place.name).join(enter => {
+      const g = enter.append("g");
+      g.append("circle").attr("r", 12);
+      g.append("text");
+      return g;
+    }).attr("class", d => "pin " + d.type)
+      .attr("transform", d => `translate(${d.xy[0]},${d.xy[1]})`)
+      .each(function (d) { d3.select(this).select("text").text(d.place.icon || "📍"); })
+      .on("mouseenter", (ev, d) => showTip(ev, d.type === "home"
+        ? `<b>${d.place.icon} ${d.place.name}</b><br>Home of ${d.who.join(", ")}`
+        : `<b>${d.place.icon} ${d.place.name}</b><br>${d.place.city || ""}<br>${d.visits} visit${d.visits > 1 ? "s" : ""} · ${[...d.who].join(", ")}`))
+      .on("mousemove", moveTip).on("mouseleave", hideTip);
+
+    renderStats(active, vis);
+  }
+
+  function longestStreak(list) {
+    // Monday-based week index (week 0 starts Mon Dec 29, 2025)
+    const weeks = [...new Set(list.map(t => Math.floor((t.day + 3) / 7)))].sort((a, b) => a - b);
+    let best = 0, run = 0, prev = null;
+    weeks.forEach(w => { run = (prev !== null && w === prev + 1) ? run + 1 : 1; best = Math.max(best, run); prev = w; });
+    return best;
+  }
+  function topSite(list) {
+    const c = d3.rollups(list, v => v.length, t => t.site.name).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    if (!c.length) return null;
+    const ties = c.filter(x => x[1] === c[0][1]).map(x => x[0]);
+    const site = list.find(t => t.site.name === ties[0]).site;
+    const label = ties.length > 2 ? `${ties.slice(0, 2).join(" & ")} +${ties.length - 2} more` : ties.join(" & ");
+    return { names: ties, label, n: c[0][1], site };
+  }
+
+  function renderStats(active, vis) {
+    const totalMi = d3.sum(vis, t => t.rt);
+    const top = topSite(vis);
+    const sites = new Set(vis.map(t => t.site.name)).size;
+    document.getElementById("kpis").innerHTML = `
+      <div class="kpi"><div class="k">Total trips</div><div class="v">${num(vis.length)}</div><div class="s">${active.length} traveler${active.length === 1 ? "" : "s"}</div></div>
+      <div class="kpi"><div class="k">Round-trip miles</div><div class="v">${num(totalMi)}</div><div class="s">≈ ${(totalMi / 24901).toFixed(1)} times around the Earth${active.some(p => !p.home) ? ` · excludes ${active.filter(p => !p.home).length} without a home city` : ""}</div></div>
+      <div class="kpi"><div class="k">Sites visited</div><div class="v">${sites}</div><div class="s">unique VA sites</div></div>
+      <div class="kpi top"><div class="k">Most visited site</div><div class="v">${top ? `${top.site.icon} ${top.label}` : "—"}</div><div class="s">${top ? `${top.n} visit${top.n > 1 ? "s" : ""}` : ""}</div></div>`;
+
+    document.getElementById("cards").innerHTML = active.map(p => {
+      const mine = vis.filter(t => t.p === p);
+      const fav = topSite(mine);
+      return `<div class="pcard" style="--c:${p.color}">
+        <h3>${p.name}</h3><div class="home">${p.home ? `${p.home.icon} ${p.home.name}` : "Home city not set yet"}</div>
+        <div class="nums">
+          <div><div class="n">${mine.length}</div><div class="nl">Trips</div></div>
+          <div><div class="n">${p.home ? num(d3.sum(mine, t => t.rt)) : "—"}</div><div class="nl">Miles</div></div>
+          <div><div class="n">${longestStreak(mine)}</div><div class="nl">Wk streak</div></div>
+        </div>
+        <div class="fav">${!fav ? "No trips in this range" : fav.n < 2 ? "No repeat sites yet" : `Most visited: ${fav.site.icon} ${fav.label} (${fav.n})`}</div>
+      </div>`;
+    }).join("") || `<p>No travelers selected.</p>`;
+
+    document.getElementById("log").innerHTML = `<table><thead><tr><th>First day</th><th>Person</th><th>From</th><th>VA site</th><th style="text-align:right">Round-trip mi</th></tr></thead><tbody>${
+      vis.map(t => `<tr><td>${fmtFull(t.ms)}</td><td>${t.p.name}</td><td>${t.p.home ? t.p.home.name : "—"}</td><td>${t.site.icon} ${t.site.name}</td><td class="num">${t.rt == null ? "—" : num(t.rt)}</td></tr>`).join("")
+    }</tbody></table>`;
+  }
+
+  document.getElementById("printBtn").addEventListener("click", () => window.print());
+  render();
+})();
+</script>
+</body>
+</html>
