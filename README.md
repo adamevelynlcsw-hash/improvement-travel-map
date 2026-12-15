@@ -21,7 +21,7 @@ python3 tools/build.py data/Travel_Data.xlsx index.html
 The build stops and lists anything it can't place (unknown person, site, city, or a missing date).
 People with no Home City still get a card and trip count, but no miles or map lines.
 
-**Privacy:** the page is public, so it shows first names only (plus a last initial when two people share a
+**Privacy:** the page is public, so it shows the optional *Display Name* from the People tab, or else the first name (plus a last initial when two people share a
 first name). The filled workbook has full names and is **not** committed (see `.gitignore`); only the built
 page and made-up sample data are in this repo.
 

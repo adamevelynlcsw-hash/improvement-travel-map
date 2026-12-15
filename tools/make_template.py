@@ -37,7 +37,9 @@ def add_table(ws, name, ncols, nrows):
     ws.add_table(t)
 
 
-def build(people, trips, path):
+def build(people, trips, path, sites=None, cities=None):
+    sites = sites if sites is not None else VA_SITES
+    cities = cities if cities is not None else all_cities()
     wb = Workbook()
 
     # --- Start Here -------------------------------------------------------
@@ -52,6 +54,7 @@ def build(people, trips, path):
         ("   Two people on the same visit = two rows. Only 2026 dates are shown on the map.", False),
         ("3. Missing a city or site? Add a row to the Cities or Sites tab. Lat/Lon and Icon are optional:", False),
         ("   leave them blank and they will be filled in when you upload the file.", False),
+        ("   Optional: Display Name (People tab) is what the public map shows. Blank = first name.", False),
         ("4. Don't rename the tabs or the column headers. Extra columns are ignored.", False),
         ("5. Save as .xlsx and upload it to the Miles Map project. The newest upload replaces the old data.", False),
         ("", False),
@@ -65,10 +68,10 @@ def build(people, trips, path):
 
     # --- People -----------------------------------------------------------
     ws = wb.create_sheet("People")
-    header(ws, ["Name", "Home City"], [28, 28])
+    header(ws, ["Name", "Home City", "Display Name"], [28, 28, 18])
     for p in people:
-        ws.append(list(p))
-    add_table(ws, "tblPeople", 2, len(people) + 1)
+        ws.append(list(p) + [""] * (3 - len(p)))
+    add_table(ws, "tblPeople", 3, len(people) + 1)
 
     # --- Trips ------------------------------------------------------------
     ws = wb.create_sheet("Trips")
@@ -82,14 +85,13 @@ def build(people, trips, path):
     # --- Sites ------------------------------------------------------------
     ws = wb.create_sheet("Sites")
     header(ws, ["Site", "City", "State", "Lat", "Lon", "Icon"], [34, 18, 7, 9, 10, 7])
-    for s in VA_SITES:
+    for s in sites:
         ws.append(list(s))
-    add_table(ws, "tblSites", 6, len(VA_SITES) + 1)
+    add_table(ws, "tblSites", 6, len(sites) + 1)
 
     # --- Cities -----------------------------------------------------------
     ws = wb.create_sheet("Cities")
     header(ws, ["City", "Lat", "Lon", "Icon"], [24, 9, 10, 7])
-    cities = all_cities()
     for c in cities:
         ws.append(list(c))
     add_table(ws, "tblCities", 4, len(cities) + 1)

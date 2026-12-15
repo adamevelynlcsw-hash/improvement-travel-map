@@ -78,7 +78,7 @@ def main(src, out):
         name, home = clean(r.get("Name")), clean(r.get("Home City"))
         if not name:
             continue
-        disp = display_name(name)
+        disp = clean(r.get("Display Name")) or display_name(name)
         if not home:
             warnings.append(f"{disp} has no Home City: trips are counted, but no miles or map lines")
             people.append({"name": disp, "raw": name, "home": None})
@@ -127,11 +127,12 @@ def main(src, out):
         sys.exit(1)
 
     # Public page: first names only. Add a last initial only when two people share a first name.
-    firsts = [p["name"].split()[0] for p in people]
+    custom = {clean(r.get("Name")) for r in rows(wb["People"]) if clean(r.get("Display Name"))}
+    firsts = [p["name"] if p["raw"] in custom else p["name"].split()[0] for p in people]
     short = {}
     for p, f in zip(people, firsts):
         last = p["name"].split()[-1] if len(p["name"].split()) > 1 else ""
-        short[p["name"]] = f"{f} {last[:1]}." if firsts.count(f) > 1 and last else f
+        short[p["name"]] = f if p["raw"] in custom or firsts.count(f) == 1 or not last else f"{f} {last[:1]}."
     for p in people:
         p["name"] = short[p["name"]]
         p.pop("raw", None)
