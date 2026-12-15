@@ -32,13 +32,15 @@ page and made-up sample data are in this repo.
 | Trips | One row on the Trips tab = one trip. |
 | Miles | Great-circle (straight-line flight) distance, home city to site, times 2. |
 | Week streak | Most consecutive calendar weeks (Mon to Sun) in which the person started a trip. |
-| Most visited site | Site with the most trip rows in the current filter. Ties are all listed. |
+| Visits | One site on one start date, however many travelers went (the team counts once). |
+| Unique sites | Distinct VA sites visited. Home cities are never counted as sites. |
+| Most visited site | Site with the most visits in the current filter. Ties are all listed. |
 | Repeat routes | Each repeat of the same home-to-site route bows a little further out so every trip shows. |
 
 ## Print to PDF
 
 Click **Print to PDF**, choose **Save as PDF** as the destination in Chrome, and keep
-**Background graphics** checked. Page 1 is the map, page 2 is the stats. The pages print
+**Background graphics** checked. Page 1 is the map, page 2 is the team and traveler stats, page 3 is the sites summary. The pages print
 whatever filters are currently set.
 
 ## Create the GitHub repo (one time)
