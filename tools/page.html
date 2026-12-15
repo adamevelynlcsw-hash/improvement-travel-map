@@ -7,9 +7,10 @@
 <meta name="claude:search" content="A travel dashboard mapping a team's CY2026 site visits as curved flight paths from home cities to VA medical centers across a US map. Filter by traveler and date range, then read per-person cards with trip counts, round-trip miles and week streaks. Detective-themed logo, print-to-PDF layout.">
 <style>
   :root {
-    --ink: #1d1d1f; --ink-2: #5c5c62; --line: #e3ddd2; --paper: #fbf8f2; --card: #ffffff;
-    --red: #9e1b23; --red-dark: #6e1218; --land: #efe8da; --border: #cdbfa6;
-    --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647;
+    color-scheme: dark;
+    --ink: #e9edf4; --ink-2: #9aa6b8; --line: #2a3447; --paper: #0e131d; --card: #161e2c;
+    --red: #c9303a; --red-dark: #a3222b; --land: #243048; --border: #34405a;
+    --s1:#4a9bf0; --s2:#f07a3a; --s3:#1cc4a0; --s4:#e9b422; --s5:#ef6fa3; --s6:#3cc04f; --s7:#a593f2; --s8:#f06a6b;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink);
@@ -20,14 +21,14 @@
   header { display: flex; align-items: center; gap: 18px; }
   header svg.logo { width: 120px; height: 84px; flex: none; }
   .title h1 { margin: 0; font: 700 30px/1.1 Georgia, "Times New Roman", serif; letter-spacing: .3px; }
-  .title h1 em { color: var(--red); font-style: italic; }
+  .title h1 em { color: #f0545d; font-style: italic; }
   .title p { margin: 4px 0 0; color: var(--ink-2); }
   .actions { margin-left: auto; display: flex; gap: 8px; }
   button.btn { font: 600 14px system-ui, sans-serif; border: 1px solid var(--red); background: var(--red);
                color: #fff; padding: 9px 16px; border-radius: 8px; cursor: pointer; }
   button.btn:hover { background: var(--red-dark); }
   button.ghost { background: transparent; color: var(--red); }
-  button.ghost:hover { background: #f6e9e9; }
+  button.ghost:hover { background: #2a1a1d; }
 
   /* filters */
   .filters { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: flex-start;
@@ -38,7 +39,7 @@
   .people { flex: 1 1 520px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px 5px 8px; border-radius: 999px;
-          border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 14px; user-select: none; }
+          border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; font-size: 14px; user-select: none; }
   .chip .sw { width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
   .chip[aria-pressed="false"] { opacity: .45; }
   .chip[aria-pressed="false"] .sw { background: transparent; border: 2px solid var(--c); }
@@ -48,9 +49,9 @@
   .range input { position: absolute; inset: 0; width: 100%; margin: 0; background: none; pointer-events: none;
                  -webkit-appearance: none; appearance: none; }
   .range input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 18px; height: 18px;
-      border-radius: 50%; background: var(--red); border: 2px solid #fff; box-shadow: 0 0 0 1px var(--red); cursor: pointer; }
+      border-radius: 50%; background: var(--red); border: 2px solid var(--paper); box-shadow: 0 0 0 1px var(--red); cursor: pointer; }
   .range input::-moz-range-thumb { pointer-events: auto; width: 16px; height: 16px; border-radius: 50%;
-      background: var(--red); border: 2px solid #fff; cursor: pointer; }
+      background: var(--red); border: 2px solid var(--paper); cursor: pointer; }
   .range .track { position: absolute; left: 0; right: 0; top: 12px; height: 4px; background: var(--line); border-radius: 2px; }
   .range .fill { position: absolute; top: 12px; height: 4px; background: var(--red); border-radius: 2px; }
   .months { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-2); margin-top: 2px; }
@@ -59,23 +60,26 @@
   /* map */
   .map-card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
   #map { width: 100%; height: auto; display: block; }
-  .state { fill: var(--land); stroke: #fff; stroke-width: .8; }
-  .arc { fill: none; stroke-width: 2; stroke-linecap: round; opacity: .85; }
+  .state { fill: var(--land); stroke: var(--paper); stroke-width: .9; }
+  .arc { fill: none; stroke-width: 2; stroke-linecap: round; opacity: .9; }
   .arc-hit { fill: none; stroke: transparent; stroke-width: 10; cursor: pointer; }
   .arc.dim { opacity: .12; }
   .pin circle { stroke-width: 1.5; }
-  .pin.site circle { fill: #fff; stroke: var(--ink); }
-  .pin.home circle { fill: #fff8e6; stroke: var(--red); stroke-dasharray: 3 2; stroke-width: 2; }
+  .pin.site circle { fill: #0e131d; stroke: #c7cfdc; }
+  .pin.home circle { fill: #2a1d1f; stroke: var(--red); stroke-dasharray: 3 2; stroke-width: 2; }
   .pin text { font-size: 15px; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   .pin { cursor: default; }
-  .map-legend { position: absolute; left: 18px; bottom: 14px; font-size: 12px; color: var(--ink-2);
-                display: flex; gap: 14px; align-items: center; background: rgba(255,255,255,.85); padding: 4px 8px; border-radius: 6px; }
+  .map-legend { font-size: 12px; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 6px 16px;
+                align-items: center; padding: 8px 10px 2px; border-top: 1px solid var(--line); margin-top: 4px; }
   .map-legend span { display: inline-flex; align-items: center; gap: 5px; }
-  .lg-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; background: #fff; border: 1.5px solid var(--ink); }
-  .lg-dot.home { background: #fff8e6; border: 2px dashed var(--red); }
+  .map-legend .lg-people { gap: 4px 14px; flex-wrap: wrap; margin-right: 10px; padding-right: 14px; border-right: 1px solid var(--line); }
+  .lg-line { width: 18px; height: 3px; border-radius: 2px; display: inline-block; background: var(--c); }
+  .lg-people b { font-weight: 600; color: var(--ink); }
+  .lg-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; background: #0e131d; border: 1.5px solid #c7cfdc; }
+  .lg-dot.home { background: #2a1d1f; border: 2px dashed var(--red); }
   .empty { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
            color: var(--ink-2); font-size: 16px; }
-  .tip { position: fixed; pointer-events: none; background: #1d1d1f; color: #fff; padding: 7px 10px; border-radius: 8px;
+  .tip { position: fixed; pointer-events: none; background: #05080d; border: 1px solid var(--border); color: #fff; padding: 7px 10px; border-radius: 8px;
          font-size: 13px; line-height: 1.35; opacity: 0; transition: opacity .1s; z-index: 10; max-width: 280px; }
   .tip b { font-weight: 700; }
 
@@ -84,7 +88,7 @@
   .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
   .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
   .kpi .k { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-2); }
-  .kpi .v { font: 700 30px/1.15 Georgia, serif; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .v { color: #fff; font: 700 30px/1.15 Georgia, serif; margin-top: 4px; font-variant-numeric: tabular-nums; }
   .kpi .s { font-size: 13px; color: var(--ink-2); }
   .kpi.top .v { font-size: 20px; line-height: 1.25; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
@@ -97,8 +101,8 @@
   .pcard .nl { font-size: 11px; color: var(--ink-2); text-transform: uppercase; letter-spacing: .4px; }
   .pcard .fav { font-size: 12.5px; color: var(--ink-2); margin-top: 8px; border-top: 1px solid var(--line); padding-top: 7px; }
   details.log { margin-top: 22px; }
-  details.log summary { cursor: pointer; font-weight: 600; color: var(--red); }
-  table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 13.5px; background: #fff; }
+  details.log summary { cursor: pointer; font-weight: 600; color: #f0545d; }
+  table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 13.5px; background: var(--card); }
   th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); }
   th { font-size: 12px; text-transform: uppercase; letter-spacing: .4px; color: var(--ink-2); }
   td.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -106,9 +110,10 @@
   .print-only { display: none; }
 
   /* print: page 1 = map, page 2 = stats */
-  @page { size: letter landscape; margin: 0.35in; }
+  @page { size: letter landscape; margin: 0; }
   @media print {
-    body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: var(--paper); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .page-map, .page-stats { padding: 0.35in; min-height: 8.5in; }
     .wrap { max-width: none; padding: 0; }
     .actions, .filters, details.log, .tip { display: none !important; }
     .print-only { display: inline; }
@@ -116,9 +121,10 @@
     .title h1 { font-size: 24px; }
     .page-map { break-after: page; page-break-after: always; }
     .map-card { border: none; padding: 0; }
-    #map { height: 6.55in; width: auto; margin: 0 auto; }
+    .map-legend { font-size: 13px; }
+    #map { height: 6.3in; width: auto; margin: 0 auto; }
     .page-stats h2 { margin-top: 0; }
-    .kpi { border-color: #ccc; } .pcard { border-left-color: #ccc; border-right-color: #ccc; border-bottom-color: #ccc; }
+    
     .cards { grid-template-columns: repeat(5, 1fr); gap: 6px; }
     .pcard { padding: 6px 9px; border-top-width: 4px; }
     .pcard h3 { font-size: 13px; } .pcard .home { font-size: 11px; margin-bottom: 4px; }
@@ -137,19 +143,19 @@
     <header>
       <svg class="logo" viewBox="0 0 120 84" role="img" aria-label="Logo: two detectives in fedoras and trench coats in front of a globe">
         <defs><clipPath id="gclip"><circle cx="60" cy="42" r="40"/></clipPath></defs>
-        <circle cx="60" cy="42" r="40" fill="#f3e6d0" stroke="#9e1b23" stroke-width="2"/>
-        <g clip-path="url(#gclip)" stroke="#d9c4a1" stroke-width="1.2" fill="none">
+        <circle cx="60" cy="42" r="40" fill="#2b3954" stroke="#c9303a" stroke-width="2"/>
+        <g clip-path="url(#gclip)" stroke="#43547a" stroke-width="1.2" fill="none">
           <ellipse cx="60" cy="42" rx="18" ry="40"/><ellipse cx="60" cy="42" rx="34" ry="40"/>
           <line x1="20" y1="42" x2="100" y2="42"/><line x1="24" y1="24" x2="96" y2="24"/><line x1="24" y1="60" x2="96" y2="60"/>
         </g>
         <!-- back detective (shadow) -->
-        <g transform="translate(46 50) scale(1.05)" fill="#2b2326">
+        <g transform="translate(46 50) scale(1.05)" fill="#05070b">
           <path d="M-22 40 Q-21 14 -5 10 L9 10 Q23 14 25 40 Z"/>
           <path d="M-8 11 L-13 -3 L-1 7 Z M11 11 L15 -3 L4 7 Z"/>
           <ellipse cx="1" cy="-5" rx="8.5" ry="10.5"/><path d="M8 -7 L13.5 -1.5 L8.5 0 Z"/>
           <g transform="rotate(-8 1 -14)">
             <ellipse cx="1" cy="-14" rx="17" ry="3.4"/><path d="M-8 -14 Q-8.5 -28 1 -27 Q10 -28 10 -14 Z"/>
-            <rect x="-8" y="-17.5" width="18" height="3" fill="#6b5b5e"/>
+            <rect x="-8" y="-17.5" width="18" height="3" fill="#4a5670"/>
           </g>
         </g>
         <!-- front detective (red hat, shadow) -->
@@ -191,7 +197,7 @@
 
     <div class="map-card">
       <svg id="map" viewBox="0 0 975 610" role="img" aria-label="Map of flight paths from home cities to VA sites"></svg>
-      <div class="map-legend"><span><i class="lg-dot home"></i>Home city</span><span><i class="lg-dot"></i>VA site</span><span>Curves fan out when a route repeats</span></div>
+      <div class="map-legend"><span id="lgPeople" class="lg-people"></span><span><i class="lg-dot home"></i>Home city</span><span><i class="lg-dot"></i>VA site</span><span>Curves fan out when a route repeats</span></div>
       <div class="empty" id="empty">No trips match these filters.</div>
     </div>
   </section>
@@ -266,10 +272,19 @@ const DATA = /*DATA*/;
 
   // ---- map ----
   const svg = d3.select("#map");
-  const proj = d3.geoAlbersUsa().scale(1300).translate([487.5, 305]);
-  const path = d3.geoPath(proj);
-  svg.append("g").selectAll("path").data(topojson.feature(US, US.objects.states).features)
-    .join("path").attr("class", "state").attr("d", path);
+  // Composite projection: lower 48 shifted right, Alaska inset top-left, Hawaii inset bottom-left.
+  const K = 1120;
+  const pL48 = d3.geoAlbers().scale(K).translate([600, 335]);
+  const pAK = d3.geoConicEqualArea().rotate([154, 0]).center([-2, 58.5]).parallels([55, 65])
+    .scale(K * 0.3).translate([122, 85]);
+  const pHI = d3.geoConicEqualArea().rotate([157, 0]).center([-3, 19.9]).parallels([8, 18])
+    .scale(K).translate([300, 565]);
+  const pick = ([lon, lat]) => (lat > 50 && (lon < -129 || lon > 170)) ? pAK : (lat < 24 && lon < -150) ? pHI : pL48;
+  const proj = ll => pick(ll)(ll);
+  const byId = { "02": pAK, "15": pHI };
+  const states = topojson.feature(US, US.objects.states).features.filter(f => +f.id < 60);
+  svg.append("g").selectAll("path").data(states)
+    .join("path").attr("class", "state").attr("d", f => d3.geoPath(byId[f.id] || pL48)(f));
   const gArcs = svg.append("g"), gPins = svg.append("g");
   const tip = document.getElementById("tip");
   function showTip(ev, html) { tip.innerHTML = html; tip.style.opacity = 1; moveTip(ev); }
@@ -295,6 +310,9 @@ const DATA = /*DATA*/;
     document.getElementById("rangeText").textContent = `${fmt(lo)} – ${fmt(hi)}, 2026`;
     people.forEach(p => p.el.setAttribute("aria-pressed", p.on));
     const active = people.filter(p => p.on);
+    document.getElementById("lgPeople").innerHTML = active.map(p =>
+      `<span style="--c:${p.color}"><i class="lg-line"></i><b>${p.name.replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";")}</b></span>`).join("");
+    document.getElementById("lgPeople").style.display = active.length ? "" : "none";
     document.getElementById("print-filter").textContent =
       ` · ${fmt(lo)}–${fmt(hi)} · ${active.length === people.length ? "All travelers" : active.map(p => p.name).join(", ") || "No one selected"}`;
 
