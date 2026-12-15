@@ -272,10 +272,19 @@ const DATA = /*DATA*/;
 
   // ---- map ----
   const svg = d3.select("#map");
-  const proj = d3.geoAlbersUsa().scale(1300).translate([487.5, 305]);
-  const path = d3.geoPath(proj);
-  svg.append("g").selectAll("path").data(topojson.feature(US, US.objects.states).features)
-    .join("path").attr("class", "state").attr("d", path);
+  // Composite projection: lower 48 shifted right, Alaska inset top-left, Hawaii inset bottom-left.
+  const K = 1120;
+  const pL48 = d3.geoAlbers().scale(K).translate([600, 335]);
+  const pAK = d3.geoConicEqualArea().rotate([154, 0]).center([-2, 58.5]).parallels([55, 65])
+    .scale(K * 0.3).translate([122, 85]);
+  const pHI = d3.geoConicEqualArea().rotate([157, 0]).center([-3, 19.9]).parallels([8, 18])
+    .scale(K).translate([300, 565]);
+  const pick = ([lon, lat]) => (lat > 50 && (lon < -129 || lon > 170)) ? pAK : (lat < 24 && lon < -150) ? pHI : pL48;
+  const proj = ll => pick(ll)(ll);
+  const byId = { "02": pAK, "15": pHI };
+  const states = topojson.feature(US, US.objects.states).features.filter(f => +f.id < 60);
+  svg.append("g").selectAll("path").data(states)
+    .join("path").attr("class", "state").attr("d", f => d3.geoPath(byId[f.id] || pL48)(f));
   const gArcs = svg.append("g"), gPins = svg.append("g");
   const tip = document.getElementById("tip");
   function showTip(ev, html) { tip.innerHTML = html; tip.style.opacity = 1; moveTip(ev); }
