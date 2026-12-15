@@ -85,12 +85,24 @@
 
   /* stats */
   .page-stats h2 { font: 700 20px Georgia, serif; margin: 26px 0 10px; }
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
   .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
   .kpi .k { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-2); }
   .kpi .v { color: #fff; font: 700 30px/1.15 Georgia, serif; margin-top: 4px; font-variant-numeric: tabular-nums; }
   .kpi .s { font-size: 13px; color: var(--ink-2); }
   .kpi.top .v { font-size: 20px; line-height: 1.25; }
+  .page-sites h2 { font: 700 20px Georgia, serif; margin: 26px 0 10px; }
+  h3.sub { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--ink-2); margin: 16px 0 6px; }
+  .sites-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 20px; }
+  .stbl td, .stbl th { padding: 5px 8px; }
+  .stbl .who { color: var(--ink-2); font-size: 12.5px; }
+  .vbar { height: 8px; border-radius: 4px; background: #f0545d; display: inline-block; vertical-align: middle; margin-right: 6px; }
+  .mrow { display: grid; grid-template-columns: 34px minmax(0, 1fr) 22px; gap: 8px; align-items: center; font-size: 12.5px; margin: 3px 0; color: var(--ink-2); }
+  .mrow .bar { height: 12px; border-radius: 3px; background: #4a9bf0; }
+  .mrow .bar.zero { background: var(--line); width: 3px; }
+  .facts { margin: 0; padding: 0; list-style: none; }
+  .facts li { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin-bottom: 8px; font-size: 13.5px; }
+  .facts b { color: #fff; }
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
   .pcard { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 12px;
            border-top: 5px solid var(--c); break-inside: avoid; }
@@ -119,7 +131,12 @@
     .print-only { display: inline; }
     header svg.logo { width: 90px; height: 63px; }
     .title h1 { font-size: 24px; }
-    .page-map { break-after: page; page-break-after: always; }
+    .page-map, .page-stats { break-after: page; page-break-after: always; }
+    .page-sites { padding: 0.35in; min-height: 8.5in; }
+    .page-sites h2 { margin-top: 0; font-size: 16px; } h3.sub { margin: 8px 0 4px; font-size: 10px; }
+    .stbl { font-size: 10px; } .stbl td, .stbl th { padding: 2px 6px; } .foot { display: none; }
+    .page-sites { max-height: 8.5in; overflow: hidden; } .stbl .who { font-size: 9.5px; }
+    .facts li { padding: 5px 9px; font-size: 11px; margin-bottom: 5px; } .mrow { margin: 1px 0; font-size: 10.5px; }
     .map-card { border: none; padding: 0; }
     .map-legend { font-size: 13px; }
     #map { height: 6.3in; width: auto; margin: 0 auto; }
@@ -134,7 +151,7 @@
     .kpi { padding: 8px 12px; } .kpi .v { font-size: 22px; } .kpi.top .v { font-size: 15px; }
     .foot { margin-top: 8px; font-size: 10px; }
   }
-  @media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, 1fr); } header { flex-wrap: wrap; } }
+  @media (max-width: 760px) { .sites-grid { grid-template-columns: minmax(0, 1fr); } .kpis { grid-template-columns: repeat(2, 1fr); } header { flex-wrap: wrap; } }
 </style>
 </head>
 <body>
@@ -207,6 +224,15 @@
     <div class="kpis" id="kpis"></div>
     <h2>Traveler cards</h2>
     <div class="cards" id="cards"></div>
+  </section>
+  <section class="page-sites">
+    <h2>Sites</h2>
+    <div class="kpis" id="siteKpis"></div>
+    <div class="sites-grid">
+      <div><h3 class="sub">Every site visited</h3><div id="siteTable"></div></div>
+      <div><h3 class="sub">Visits by month</h3><div id="months"></div>
+        <h3 class="sub">Fun facts</h3><ul class="facts" id="facts"></ul></div>
+    </div>
     <details class="log"><summary>Trip log (table view)</summary><div id="log"></div></details>
     <p class="foot">Miles are great-circle flight distance from home city to site, doubled for the round trip.
       Streak is the most consecutive calendar weeks (Mon–Sun) with a trip start. Data file: <span id="srcfile"></span>.</p>
@@ -385,7 +411,7 @@ const DATA = /*DATA*/;
     return best;
   }
   function topSite(list) {
-    const c = d3.rollups(list, v => v.length, t => t.site.name).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const c = d3.rollups(list, v => new Set(v.map(t => t.ms)).size, t => t.site.name).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     if (!c.length) return null;
     const ties = c.filter(x => x[1] === c[0][1]).map(x => x[0]);
     const site = list.find(t => t.site.name === ties[0]).site;
@@ -398,9 +424,11 @@ const DATA = /*DATA*/;
     const top = topSite(vis);
     const sites = new Set(vis.map(t => t.site.name)).size;
     document.getElementById("kpis").innerHTML = `
-      <div class="kpi"><div class="k">Total trips</div><div class="v">${num(vis.length)}</div><div class="s">${active.length} traveler${active.length === 1 ? "" : "s"}</div></div>
+      <div class="kpi"><div class="k">Total trips</div><div class="v">${num(vis.length)}</div><div class="s">one per traveler per visit</div></div>
+      <div class="kpi"><div class="k">Total visits</div><div class="v">${num(new Set(vis.map(t => t.site.name + "|" + t.ms)).size)}</div><div class="s">site visits, team counted once</div></div>
+      <div class="kpi"><div class="k">Unique sites</div><div class="v">${sites}</div><div class="s">VA sites (homes not counted)</div></div>
       <div class="kpi"><div class="k">Round-trip miles</div><div class="v">${num(totalMi)}</div><div class="s">≈ ${(totalMi / 24901).toFixed(1)} times around the Earth${active.some(p => !p.home) ? ` · excludes ${active.filter(p => !p.home).length} without a home city` : ""}</div></div>
-      <div class="kpi"><div class="k">Sites visited</div><div class="v">${sites}</div><div class="s">unique VA sites</div></div>
+
       <div class="kpi top"><div class="k">Most visited site</div><div class="v">${top ? `${top.site.icon} ${top.label}` : "—"}</div><div class="s">${top ? `${top.n} visit${top.n > 1 ? "s" : ""}` : ""}</div></div>`;
 
     document.getElementById("cards").innerHTML = active.map(p => {
@@ -417,9 +445,63 @@ const DATA = /*DATA*/;
       </div>`;
     }).join("") || `<p>No travelers selected.</p>`;
 
+    renderSites(vis);
     document.getElementById("log").innerHTML = `<table><thead><tr><th>First day</th><th>Person</th><th>From</th><th>VA site</th><th style="text-align:right">Round-trip mi</th></tr></thead><tbody>${
       vis.map(t => `<tr><td>${fmtFull(t.ms)}</td><td>${t.p.name}</td><td>${t.p.home ? t.p.home.name : "—"}</td><td>${t.site.icon} ${t.site.name}</td><td class="num">${t.rt == null ? "—" : num(t.rt)}</td></tr>`).join("")
     }</tbody></table>`;
+  }
+
+  function renderSites(vis) {
+    const esc = x => String(x).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+    // a visit = one site on one start date, however many travelers went
+    const visits = d3.groups(vis, t => t.site.name + "|" + t.ms).map(([, ts]) => ({
+      site: ts[0].site, ms: ts[0].ms, day: ts[0].day, who: [...new Set(ts.map(t => t.p.name))], trips: ts.length }));
+    const bySite = d3.groups(visits, v => v.site.name).map(([name, vs]) => {
+      const who = [...new Set(vs.flatMap(v => v.who))].sort();
+      const trips = d3.sum(vs, v => v.trips);
+      return { site: vs[0].site, visits: vs.length, trips, who, first: d3.min(vs, v => v.ms), last: d3.max(vs, v => v.ms),
+               crew: trips / vs.length };
+    }).sort((a, b) => b.visits - a.visits || b.trips - a.trips || a.site.name.localeCompare(b.site.name));
+    const st = new Set(bySite.map(s => (s.site.city || "").split(", ").pop()).filter(Boolean));
+    const repeat = bySite.filter(s => s.visits > 1).length;
+    const avgCrew = visits.length ? vis.length / visits.length : 0;
+    document.getElementById("siteKpis").innerHTML = `
+      <div class="kpi"><div class="k">Unique sites</div><div class="v">${bySite.length}</div><div class="s">homes not counted</div></div>
+      <div class="kpi"><div class="k">Total visits</div><div class="v">${visits.length}</div><div class="s">team counted once per visit</div></div>
+      <div class="kpi"><div class="k">Avg team size</div><div class="v">${avgCrew.toFixed(1)}</div><div class="s">travelers per visit</div></div>
+      <div class="kpi"><div class="k">Repeat sites</div><div class="v">${repeat}</div><div class="s">visited 2+ times</div></div>
+      <div class="kpi"><div class="k">States covered</div><div class="v">${st.size}</div><div class="s">${[...st].sort().join(", ")}</div></div>`;
+    const maxV = d3.max(bySite, s => s.visits) || 1;
+    const md = ms => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    document.getElementById("siteTable").innerHTML = bySite.length ? `<table class="stbl"><thead><tr><th>Site</th><th>Visits</th><th style="text-align:right">Trips</th><th>Travelers</th><th>Dates</th></tr></thead><tbody>${
+      bySite.map(s => `<tr><td>${s.site.icon} ${esc(s.site.name)}<div class="who">${esc(s.site.city || "")}</div></td>
+        <td><span class="vbar" style="width:${s.visits / maxV * 60}px"></span>${s.visits}</td><td class="num">${s.trips}</td>
+        <td class="who">${s.who.map(esc).join(", ")}</td><td class="who">${s.visits > 1 ? `${md(s.first)} – ${md(s.last)}` : md(s.first)}</td></tr>`).join("")
+    }</tbody></table>` : "<p>No visits in this range.</p>";
+
+    const mons = d3.range(12).map(m => visits.filter(v => new Date(v.ms).getUTCMonth() === m).length);
+    const mMax = d3.max(mons) || 1, names = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    document.getElementById("months").innerHTML = mons.map((n, i) =>
+      `<div class="mrow"><span>${names[i]}</span><div class="bar${n ? "" : " zero"}" style="${n ? `width:${n / mMax * 100}%` : ""}"></div><span>${n || ""}</span></div>`).join("");
+
+    const facts = [];
+    if (visits.length) {
+      const bm = mons.indexOf(mMax);
+      facts.push(`<b>Busiest month:</b> ${names[bm]}, with ${mMax} visit${mMax > 1 ? "s" : ""}.`);
+      const big = visits.slice().sort((a, b) => b.who.length - a.who.length || a.ms - b.ms)[0];
+      facts.push(`<b>Biggest crew:</b> ${big.who.length} travelers at ${big.site.icon} ${esc(big.site.name)} on ${md(big.ms)}.`);
+      const shared = bySite.slice().sort((a, b) => b.who.length - a.who.length)[0];
+      facts.push(`<b>Most-shared site:</b> ${shared.site.icon} ${esc(shared.site.name)}, where ${shared.who.length} different travelers went.`);
+      const far = vis.filter(t => t.rt != null).sort((a, b) => b.rt - a.rt)[0];
+      if (far) facts.push(`<b>Longest round trip:</b> ${esc(far.p.name)}, ${far.p.home.icon} ${esc(far.p.home.name)} to ${far.site.icon} ${esc(far.site.name)}, ${num(far.rt)} mi.`);
+      const sorted = visits.slice().sort((a, b) => a.ms - b.ms);
+      let gap = 0, gs = null;
+      for (let i = 1; i < sorted.length; i++) { const g = (sorted[i].ms - sorted[i - 1].ms) / DAY; if (g > gap) { gap = g; gs = [sorted[i - 1].ms, sorted[i].ms]; } }
+      if (gs && gap > 7) facts.push(`<b>Longest quiet stretch:</b> ${Math.round(gap)} days with no new visit (${md(gs[0])} to ${md(gs[1])}).`);
+      const solo = visits.filter(v => v.who.length === 1).length;
+      facts.push(`<b>Teamwork:</b> ${visits.length - solo} of ${visits.length} visits had more than one traveler.`);
+    }
+    document.getElementById("facts").innerHTML = facts.map(f => `<li>${f}</li>`).join("");
   }
 
   document.getElementById("printBtn").addEventListener("click", () => window.print());
